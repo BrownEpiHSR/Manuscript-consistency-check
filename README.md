@@ -38,7 +38,6 @@ A reference verdict always rests on a retrieved record or passage, never on the 
 
 ## Repository layout
 
-> **Edit this section to match the repository.** The names below are the files used in the worked example; the folder names and the slide file name are placeholders.
 
 ```
 manuscript-consistency-check/      the skill
