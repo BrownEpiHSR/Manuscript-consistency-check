@@ -124,6 +124,4 @@ To reproduce the example, attach everything under `example/` except `results/` a
 
 Nina Joyce, PhD, Brown University School of Public Health
 
-## License
 
-Add a license before publishing.
