@@ -1,0 +1,266 @@
+---
+name: manuscript-consistency-check
+description: "Check a scientific manuscript (.docx, plus any supplementary material) for typos, grammar errors, and internal inconsistencies, verify that the methods section matches the analysis code (SAS and/or R), verify the references (that each one exists and supports the claim it is cited for), check tables for small-cell suppression violations, and check that supplementary tables are cited correctly in the text. Produces a Word file with tracked changes and comments, an Excel issue log with separate reference tabs, or both. Use this whenever the user asks to proofread, copyedit, check, review, or audit a manuscript or paper draft for consistency, to confirm that the methods match the code or that the analysis is described accurately, to check references or citations for fabricated entries or unsupported claims, to check tables for small cells, or comes back with PDFs for a second-round reference check — even if they don't name all of these checks."
+---
+
+# Manuscript consistency check
+
+The goal is a pre-submission audit that catches what co-authors miss: small mechanical errors, terms used two ways, claims that contradict each other across sections, methods text that doesn't match what the code actually does, and references that don't exist or don't say what the manuscript says they say. The user is a methods expert; findings should be precise, sourced, and free of filler.
+
+## Scope
+
+In scope:
+- Typos, spelling, and grammar.
+- Consistency of terms, hyphenation, abbreviations, capitalization, notation, and units.
+- Substantive contradictions within the manuscript (e.g., background asserts a drug is effective; discussion or conclusion says otherwise; abstract numbers differ from results).
+- Methods ↔ code agreement (see "Methods–code check").
+- Problems within the code itself, even if they don't touch the manuscript.
+- Reference existence: every reference is a real, findable publication with correct metadata, and is not retracted (see "Reference existence").
+- Claim–reference support: each cited claim is supported by the source it cites (see "Claim–reference support").
+- Small-cell suppression: no table, figure, or sentence reports a count that the data's small-cell rule restricts, or lets one be derived (see "Small-cell suppression"). Run only when a rule applies.
+- Supplementary table citations: every supplementary table is cited in the main text, and every citation points to the right table (see "Supplementary table citations").
+
+Out of scope for now — do not comment on these:
+- Clarity, writing quality, or whether methods are described in enough detail.
+- Whether causal language is justified, or other scientific critique.
+- Whether a cited paper's own findings are correct. The reference checks catch mis-citation, not errors in the cited literature.
+
+Treat supplementary material as part of the manuscript: a term, number, or method in the supplement must agree with the main text.
+
+If the user returns with PDFs after a first run, go straight to "Second round: author-supplied PDFs".
+
+## Step 1: Gather inputs and ask for the output format
+
+Identify the manuscript (.docx), any supplementary files, the code files (.sas, .R, .Rmd, .qmd), any exported tables or output (.lst, .log, .csv, .xlsx, .rtf, R console output), and any PDFs of cited papers.
+
+Before doing the work, ask the user which output they want:
+1. Word file with tracked changes and comments
+2. Excel issue log
+3. Both
+
+If the user already said in their request, don't ask again. If no one is available to answer, produce both.
+
+In the same question, ask the scope of the claim–reference check (reference existence is always run on every reference):
+1. All cited claims
+2. Specific claims only — those that cite a number, direction of effect, population, design, or method
+3. Skip the claim–reference check
+
+If no one is available to answer, check specific claims only. Don't ask for PDFs up front: the first round works from what can be retrieved and tells the author exactly which PDFs are needed for the second round.
+
+Also in the same question, ask whether the tables are subject to a small-cell suppression rule and, if so, what the rule is (e.g., "no cell with a count of 1–10", as for CMS data). If the user gives only a threshold, that is enough; see "Small-cell suppression" for the defaults that fill in the rest. If the user says there is no rule, skip the check. If no one is available to answer, apply a rule only if the manuscript or supplement states one (e.g., a table footnote saying cells under 11 are suppressed); otherwise skip the check and say so in the summary. Don't guess a rule from the data source.
+
+## Step 2: Read everything
+
+- Manuscript: `pandoc -t markdown --track-changes=all manuscript.docx`. Note existing tracked changes and comments so you don't duplicate them. Record section headings and number paragraphs within each section as you read — the issue log locates issues by section + paragraph + quote.
+- Code: read every file in full. Note the run order if there's a master script or numbered files. Build a short private inventory of: cohort construction steps, exposure/outcome/covariate definitions, models and their options, variance estimation, sensitivity analyses, software and packages called.
+- Tables/output: read if provided.
+- Tables in the manuscript and supplement: build an inventory of every table — its label exactly as written (e.g., "Table 2", "Table S3", "eTable 1"), title, what it shows (population, analysis, outcome, row and column variables), and whether it is main or supplementary. Record every in-text citation of a table with the sentence it is attached to. Do the same for supplementary figures and other numbered supplement items.
+- References: record the reference list, and every in-text citation with the sentence it is attached to.
+
+Read the whole manuscript before flagging contradictions. A claim that looks contradicted may be qualified elsewhere.
+
+## Step 3: Run the checks
+
+### Mechanical (typos, grammar)
+Standard copyediting. Infer conventions (US/UK spelling, serial comma, number style, "p" vs "P", reference style) from the manuscript's majority usage rather than imposing a style guide.
+
+### Term consistency
+Build a list of term variants: hyphenation (follow-up / follow up / followup), compound words, abbreviations (defined once at first use, then used consistently; not redefined; not used before definition), capitalization, variable and estimand names, drug names (generic vs brand), group labels ("users" vs "initiators"), and notation.
+
+Choosing the correct form: apply the grammatical rule first. Compound nouns and adjectives are hyphenated or closed ("the follow-up period", "during follow-up"); verbs are open ("we followed up participants"). So "follow-up" and "follow up" can both be correct in the same manuscript. Only fix the misuses. Where no grammatical rule decides (e.g., "dataset" vs "data set", "Medicare beneficiaries" vs "Medicare enrollees"), use the majority form.
+
+### Substantive contradictions
+Compare claims across abstract, introduction, methods, results, discussion, conclusion, tables, figure legends, and supplement. Look for:
+- Numbers that differ across locations (sample sizes, follow-up time, effect estimates, CIs, percentages).
+- Direction or strength of an effect stated differently in different places.
+- Study design facts that change (dates, data source, age cutoff, washout length).
+- Methods described in one place and contradicted elsewhere (e.g., "Cox model" in methods, "Fine-Gray" in a table footnote).
+- Background assertions that the paper's own findings or discussion contradict without acknowledging it.
+
+Quote both conflicting passages in the finding.
+
+### Methods–code check
+Read `references/code-checks.md` for what to compare and SAS/R patterns to look for. For each methods claim, find the code that implements it. Classify each claim as:
+- **Matches** — code does what the text says. Don't log these.
+- **Mismatch** — code does something different (e.g., text says bootstrap SE; code uses robust sandwich SE).
+- **Unverified** — text describes something no code implements (e.g., a sensitivity analysis with no corresponding script). Log under its own issue type.
+
+Also log the reverse: analyses in the code that the manuscript doesn't describe, if they feed reported results.
+
+Reported numbers: only check results-section numbers against code output if exported tables or output files were supplied. If none were supplied, skip this check and say so in the summary — don't list each number as unverified.
+
+### Small-cell suppression
+Run only when a rule applies (given by the user in Step 1, or stated in the manuscript). Apply the rule as stated: the restricted range, whether zero is allowed, and whether it covers values from which a restricted count can be derived. If the user gave only a threshold (e.g., "nothing under 11"), assume counts from 1 up to one below the threshold are restricted, zero is allowed, and a derivable restricted count is a violation. State any such assumption in the summary.
+
+Check everything intended for publication: main tables, supplementary tables, figures and flow diagrams that show counts, and counts given in the text. Don't check exported output, logs, or code; those are working files, not for release.
+
+Look for:
+- **Direct violations** — a reported count (n, events, cell frequency, number at risk, number excluded) in the restricted range.
+- **Derivable by subtraction** — a restricted count recoverable from other reported values: a row or column total minus the other cells; a category left out of a table whose total is given; the same population split two ways in different tables; nested cohorts or successive steps of a flow diagram whose difference is in the restricted range.
+- **Derivable from a percentage or rate** — a percentage with a known denominator, or a rate with reported person-time, that implies a count in the restricted range. Compute the implied count and the range consistent with the reported rounding.
+- **Incomplete suppression** — a cell that is suppressed (e.g., "<11") but recoverable because its percentage is shown, or because it is the only suppressed cell in a row or column whose total is shown (no complementary suppression).
+
+For each finding, give the table, row, and column; say whether the violation is direct or derivable; and for a derivable one, show the arithmetic. The suggested fix names what to suppress, including the complementary cell(s) needed to keep it from being derived, or the categories that could be collapsed. Don't make the change; how to suppress is the author's decision.
+
+If rounding makes the implied count ambiguous and the possible range straddles the threshold, log it as a question rather than a violation.
+
+### Supplementary table citations
+Use the table inventory from Step 2.
+
+- **Every supplementary table is cited.** Each supplementary table supplied must be cited at least once in the main text. A citation that appears only inside the supplement does not count.
+- **Every citation has a table.** Each in-text citation of a supplementary table must point to a table that exists in the supplement.
+- **Every citation is correct.** Compare what the citing sentence says the table shows with the table's title and contents (population, analysis, outcome, variables). If they don't agree, the citation is wrong — usually a table renumbered after the text was written. Name the table that does match the sentence, if there is one. Numbers quoted in the text from a supplementary table must agree with the table; log a disagreement as a Number inconsistency.
+- **Labels match.** The label used in the text must be the label the table carries ("Table S2" vs "eTable 2" vs "Supplementary Table 2"), and one scheme must be used throughout.
+- **Order.** Supplementary tables are numbered in order of first citation in the main text.
+
+Apply the same checks to supplementary figures and other numbered supplement items (appendices, eMethods). If the text cites supplementary tables but no supplement was supplied, only gaps and inconsistencies in the cited labels can be checked; say so in the summary.
+
+### Reference existence
+Run on every entry in the reference list. No reading of the papers is needed; this is a metadata lookup.
+
+- Look each reference up in a bibliographic index: PubMed or Crossref first (by DOI if given, otherwise by title plus first author), then a general web search for books, reports, and items those indexes don't cover. Use a connected literature tool if one is available; otherwise web search and fetch.
+- **Never verify a reference from memory.** A verdict of Verified requires a retrieved record. A reference that merely looks familiar is not verified — plausible-looking recall is exactly how fabricated references get written. If no lookup tool is available in the session, skip this check and the claim–reference check, and say so in the summary.
+- Compare the retrieved record with the entry: authors, title, journal, year, volume, issue, pages, DOI. Assign one verdict:
+  - **Verified** — a record was retrieved and the metadata agree.
+  - **Metadata mismatch** — the publication exists but the entry differs from the record (wrong year, volume, pages, journal, author list, or a title that belongs to a different paper by the same authors). State what the record says.
+  - **Not found** — no record after searching by DOI, by title, and by author plus journal plus year. Record what was searched. Not found is not proof of fabrication: books, reports, theses, and older or non-English papers are often unindexed. Phrase the finding as a question to the author, but flag it clearly — an entry with a full journal citation that no index holds is the signature of a fabricated reference.
+- Check retraction status in the same lookup (the PubMed or Crossref record carries retraction and expression-of-concern notices).
+- Internal citation checks, which need no lookup: every in-text citation points to an entry in the reference list; every entry is cited at least once; numbering is sequential in order of first citation (for numbered styles); author–year citations match the entry's authors and year.
+
+### Claim–reference support
+Run at the scope the user chose in Step 1. This check needs the source, but rarely the whole paper.
+
+1. Extract each cited claim: the sentence (or clause) and the reference(s) attached to it. For a string such as "(1–3)", assess each reference separately — a string is only as good as its weakest member, and padding citations are common.
+2. Classify the claim as **specific** (states a number, direction or size of effect, population, design, or method) or **general** (background that any on-topic source would support).
+3. Get evidence in tiers and stop at the first tier that settles the claim:
+   - Abstract (from the PubMed or publisher record). Enough for most general claims.
+   - Full text, if open access or supplied by the user as a PDF. Required for a specific claim when the abstract is silent on it.
+   - If the tier the claim needs can't be retrieved, the verdict is Could not assess and the reference is marked as needing a PDF (see the References tab). Do not infer what a paper says from its title, from other papers that cite it, or from memory.
+4. Assign a verdict:
+   - **Supported** — the source states the claim. Requires a passage from the source that supports it; record a short quote and where it is (abstract, or section/page of the full text). No quotable passage, no Supported verdict.
+   - **Partially supported** — the source says something related but weaker or narrower: different population or exposure, smaller or less certain effect, an association the manuscript restates as established, one study cited for a general pattern.
+   - **Not supported** — the source was read at a tier adequate for the claim and does not contain it.
+   - **Contradicted** — the source says the opposite (direction, magnitude, or conclusion).
+   - **Could not assess** — the source could not be retrieved at the tier the claim needs.
+5. Record the evidence level (abstract or full text) with every verdict. An abstract-level check is weaker than a full-text one and must be labelled so the author doesn't over-read it.
+
+Numbers quoted from a reference (effect estimates, sample sizes, years) are checked against the source digit by digit when the source is available.
+
+Keep quotes from sources short — a phrase or one sentence, enough to locate the passage.
+
+### Code problems
+Flag problems in the code even if the manuscript is silent on them: inconsistent coding of the same variable across scripts, merges that can silently drop or duplicate rows, censoring or event indicators defined inconsistently, date arithmetic errors, hard-coded values that disagree with the stated design, seeds not set for resampling, filters applied in the wrong order. Be specific about the file and line. Don't flag style preferences.
+
+## Step 4: Assign severity
+
+- **Critical** — methods–code mismatch, substantive contradiction, or a code problem that could change results; a reference that is Not found; a retracted reference; a cited claim that is Contradicted or Not supported by its source; a small-cell violation, whether direct or derivable.
+- **Moderate** — inconsistent numbers or terms that a reader would notice; unverified methods claims; abbreviation errors; a cited claim that is Partially supported; a specific claim that Could not be assessed; reference metadata wrong enough that a reader could not find the paper (wrong journal, year, or first author); a citation with no reference entry, or an entry never cited; a possible small-cell violation that depends on rounding; a supplementary table never cited in the main text, a citation of a supplementary table that doesn't exist, or a citation that points to the wrong supplementary table.
+- **Minor** — typos, grammar, punctuation; small reference metadata slips (volume, issue, pages, a misspelled author name); supplementary table label format differences or numbering out of citation order.
+
+Use judgment: a typo that changes meaning ("increased" for "decreased") is Critical.
+
+## Step 5: Produce the output
+
+### Issue IDs
+Assign every finding its ID once, before writing either output, and use that same ID everywhere the finding appears: the Excel row, the Word comment, and the chat summary. A Word comment's ID must match the workbook row for the same finding exactly, so the author can say "comment 14" and mean one row.
+
+- Main issue sheet findings: plain sequential numbers (1, 2, 3, …).
+- Reference claims tab findings: the prefix RC plus a number (RC-1, RC-2, …), so they can't be confused with issue-sheet IDs.
+- Reference existence and metadata findings have no ID of their own; they are identified by the `Ref` value of the References tab (e.g., Ref 7).
+
+Assign IDs even when the user chose the Word file only, so the comments can still be referred to by number. IDs never change after they are assigned, including in the second round.
+
+### Word file (tracked changes + comments)
+Read the docx skill's SKILL.md (`/mnt/skills/public/docx/SKILL.md`) before editing — it covers unpacking, `merge_runs.py`, tracked-change XML, `comment.py`, and validation. Work on a copy; never modify the original.
+
+- **Tracked changes** for typos, grammar, and term-consistency fixes. Author: "Claude". Keep each change minimal — change the word, not the sentence.
+- **Comments** for contradictions, methods–code mismatches, unverified claims, code problems, small-cell findings, supplementary table citation findings, and reference findings. Anchor a small-cell comment to the cell (or the sentence or figure caption) and never edit the value. Anchor a wrong or broken supplementary table citation to the citing sentence, and an uncited supplementary table to its title in the supplement, or to the Results heading if the supplement is a separate file that is not being marked up. These need the author's judgment, so don't rewrite the text. Anchor the comment to the relevant passage. Start each comment with the issue ID in brackets, then the severity and type in brackets, e.g., `[ID 14] [Critical – Methods–code mismatch]`, then state the issue and cite the code file and line number. The ID is the one in the Excel workbook (see "Issue IDs"). One finding per comment, so each comment carries exactly one ID.
+- Reference findings in Word: comment only on findings that need action (Metadata mismatch, Not found, retracted, citation mismatches, and claims that are Partially supported, Not supported, or Contradicted). For existence and metadata findings, anchor to the entry in the reference list, start the comment with the References tab `Ref` value, e.g., `[Ref 7] [Critical – Not found]`, and give the retrieved record's details and its DOI or PMID; do not edit the entry. For claim findings, anchor to the citing sentence, start the comment with the Reference claims tab ID, e.g., `[ID RC-12] [Moderate – Partially supported]`, and give the verdict, the evidence level, and the short quote from the source. Don't add a comment for each Could not assess; those live in the Excel tabs.
+- Code problems with no manuscript anchor: put them in a single comment on the Methods heading, listing each problem on its own line with its own ID, or in the issue log only if the user chose both outputs.
+- Validate with `validate.py --original <input> --author "Claude"`, then render to PDF and inspect a few pages to confirm changes and comments display.
+
+Name the output `<original-name>_checked.docx`.
+
+### Excel issue log
+Write the non-reference findings to a JSON list, then run:
+
+```bash
+python scripts/build_issue_log.py findings.json <original-name>_issues.xlsx
+```
+
+Each finding has these fields:
+- `id` — the sequential number assigned under "Issue IDs"; the same number that heads the finding's Word comment
+- `severity`: Critical, Moderate, or Minor
+- `type`: Typo, Grammar, Term inconsistency, Contradiction, Methods–code mismatch, Unverified, Code problem, Number inconsistency, Small cell, or Supplement citation
+- `section` (e.g., "Methods", "Supplement S2")
+- `paragraph` (number within the section)
+- `quote` (short quote of the text, under ~20 words)
+- `related_location` (the other side of a contradiction, or the code file:line)
+- `issue` (what's wrong)
+- `suggested_fix`
+
+Sort by severity, then by manuscript order. The script handles formatting.
+
+### Excel reference tabs
+Reference findings do not go on the main issue sheet. After the script has written the workbook, open it with openpyxl and add two sheets, formatted to match the issue sheet (same header style, wrapped text, frozen header row, filters, severity colour fill). These tabs are written whenever a reference check ran. If the user chose the Word file only, still write them, as a standalone `<original-name>_references.xlsx`, because the second round depends on them.
+
+**Tab "References"** — one row per entry in the reference list, in list order, including the Verified ones, so the author sees the status of every reference:
+- `Ref` — reference number, or author–year key
+- `Reference as written` — the entry, shortened if long
+- `Existence` — Verified, Metadata mismatch, Not found, or Not checked
+- `Retrieved record` — DOI and/or PMID of the record found
+- `Metadata differences` — what the record says that the entry doesn't
+- `Retracted` — Yes or No, with the notice details if Yes
+- `Citation issues` — cited but no entry, entry never cited, numbering out of order
+- `Full text status` — one of: Retrieved (open access); Supplied by author; Abstract only; Nothing retrieved
+- `PDF needed` — **Yes** when at least one in-scope claim citing this reference is Could not assess, or the reference is Not found; otherwise **No**. This column is the indicator the second round reads. Fill Yes cells in a highlight colour.
+- `Suggested PDF file name` — for rows with PDF needed = Yes, a name the author can use so the file matches automatically: `ref<NN>_<FirstAuthor>_<Year>.pdf` (e.g., `ref07_Fine_1999.pdf`)
+- `Severity` — for rows with a finding; blank otherwise
+- `Round` — 1 on the first run
+
+**Tab "Reference claims"** — one row per claim–reference pair assessed, in manuscript order:
+- `ID` — RC-prefixed (RC-1, RC-2, …), as assigned under "Issue IDs"; the same ID that heads the finding's Word comment
+- `Section`, `Paragraph`
+- `Claim` — short quote of the citing sentence
+- `Ref`
+- `Claim type` — Specific or General
+- `Verdict` — Supported, Partially supported, Not supported, Contradicted, or Could not assess
+- `Evidence level` — Abstract, Full text, or None
+- `Source passage` — the short quote and its location in the source
+- `Issue` and `Suggested fix` — for verdicts other than Supported
+- `Severity` — for verdicts other than Supported
+- `Round` — the round in which the current verdict was reached
+
+Include the Supported rows: the author needs to see what was checked and on what evidence, not just what failed. If the workbook has a summary sheet, add reference counts there too.
+
+## Step 6: Summarize
+
+In the chat reply, give: counts by severity and type, the Critical items in one line each, any check that was skipped and why (e.g., no exported tables, no lookup tool, no small-cell rule, no supplement supplied), and the output files. Don't restate every finding.
+
+For the small-cell check, state the rule that was applied, including any assumed defaults, how many tables were checked, and how many violations were direct and how many derivable. For supplementary table citations, state how many supplementary tables were supplied and how many are uncited or mis-cited.
+
+For the reference checks, also give: how many references were Verified, Metadata mismatch, and Not found; how many cited claims were assessed and at what evidence level (abstract vs full text); and the scope that was run. Never describe the references as "verified" without these qualifiers.
+
+If any reference has PDF needed = Yes, end the summary with the second-round offer: state how many PDFs are needed, point to the `PDF needed` column of the References tab, and tell the author to put the PDFs in one folder (using the suggested file names if convenient, though any names will do) and come back with that folder and the Excel file.
+
+## Second round: author-supplied PDFs
+
+Run this when the author returns with a folder of PDFs (attached files or a connected folder) after a first run. It finishes the reference check only; do not repeat the other checks.
+
+1. **Find the first-round record.** Read the References and Reference claims tabs from the first-round Excel file. If the author didn't supply it and it isn't in the session, ask for it. Without it, run the reference checks from scratch on the manuscript, using the PDFs as sources.
+2. **Match PDFs to references.** Match by file name if it follows the suggested pattern; otherwise read the first page of each PDF and match on DOI, then on title and first author. Use the pdf-reading skill; a scanned PDF with no text layer needs OCR.
+3. **Confirm each PDF is the cited paper.** Compare its title, authors, journal, and year with the reference entry. If it is a different paper (a different article by the same authors, a preprint with different results, a correction notice), don't use it: set Full text status to "Wrong PDF supplied" with a note saying what the file is, and leave PDF needed = Yes.
+4. **Re-assess.** For each matched reference, re-assess every claim whose verdict was Could not assess, using the full text and the same verdict rules, quote requirement, and severity rules as the first round. Leave verdicts that were settled in round 1 alone unless the author asks for abstract-level verdicts to be re-checked against full text. For a reference that was Not found, a supplied PDF of the publication changes Existence to "Verified (author-supplied PDF)"; still compare its metadata with the entry.
+5. **Update the Excel file.** Work on a copy named `<original-name>_issues_round2.xlsx` (or `_references_round2.xlsx`). In the References tab, set Full text status to "Supplied by author", PDF needed to No, and Round to 2 for the references resolved. In the Reference claims tab, overwrite the verdict, evidence level, source passage, issue, fix, and severity of each re-assessed row and set Round to 2. Don't delete rows, and don't touch the main issue sheet. References the author did not supply stay at PDF needed = Yes.
+6. **Update the Word file,** if one was produced. Work on a copy of the checked file, or of the author's current draft if they supply one, named `<original-name>_checked_round2.docx`. Add comments for new findings that need action (Partially supported, Not supported, Contradicted), anchored to the citing sentence and headed with the row's existing Reference claims ID, in the same format as round 1. If the sentence has since been edited and can't be found, leave the finding in the Excel file only and say so.
+7. **Summarize.** Report how many PDFs were supplied, matched, and rejected as the wrong paper; how each re-assessed claim's verdict changed, with new Critical items in one line each; and which references still have PDF needed = Yes. Offer a further round if any remain.
+
+## Calibration
+
+- Precision over volume. A false positive costs the author time; if uncertain whether something is an error, a comment phrased as a question is better than a tracked change.
+- Don't "fix" field-standard usage (e.g., "data are", "competing risks", "inverse probability of treatment weighting").
+- Don't change quoted material, reference list entries, or variable names inside code blocks.
+- When the code is ambiguous (macro variables, sourced files not provided), say what is missing rather than guessing.
+- The small-cell rule applies to counts of people or events, and to values that reveal them. Don't flag estimates, confidence intervals, p-values, means, or other statistics that happen to be small numbers.
+- Reference checks follow the same rule: a verdict rests on a retrieved record or a retrieved passage, never on recall. When the source can't be reached, say so; don't guess in either direction.
+- A citation that supports only part of a sentence is not an error if another citation in the same sentence covers the rest. Assess the sentence's citations together before logging Partially supported.
